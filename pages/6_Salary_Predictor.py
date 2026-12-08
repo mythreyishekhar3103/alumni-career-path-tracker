@@ -1,7 +1,7 @@
+
 import streamlit as st
 import pandas as pd
 import joblib
-import os
 
 # -----------------------------------------
 # Page Config
@@ -19,16 +19,29 @@ st.title("💰 Salary Predictor")
 # Load Dataset
 # -----------------------------------------
 
-df = pd.read_csv(
-    "data/jobss.csv"
-)
+try:
+    df = pd.read_csv("data/jobss.csv")
+
+    required_columns = [
+        "Role Category",
+        "Industry",
+        "Location"
+    ]
+
+    for column in required_columns:
+        if column not in df.columns:
+            st.error(f"Missing column in dataset: {column}")
+            st.stop()
+
+except Exception as e:
+    st.error(f"Dataset loading error: {e}")
+    st.stop()
 
 # -----------------------------------------
 # Load Models
 # -----------------------------------------
 
 try:
-
     model = joblib.load(
         "models/salary_predictor.pkl"
     )
@@ -45,18 +58,8 @@ try:
         "models/location_encoder.pkl"
     )
 
-except:
-
-    st.error(
-        """
-        salary_predictor.pkl not found.
-
-        Run:
-
-        python src/train_salary_model.py
-        """
-    )
-
+except Exception as e:
+    st.error(f"Model loading error: {e}")
     st.stop()
 
 # -----------------------------------------
@@ -67,48 +70,82 @@ st.subheader("Enter Details")
 
 experience = st.slider(
     "Experience (Years)",
-    0,
-    20,
-    2
+    min_value=0,
+    max_value=20,
+    value=2
 )
+
+# Clean Role Category options
+role_options = (
+    df["Role Category"]
+    .dropna()
+    .astype(str)
+    .str.strip()
+)
+
+role_options = sorted(
+    role_options[
+        (role_options != "") &
+        (role_options.str.len() <= 60)
+    ].unique().tolist()
+)
+
+if not role_options:
+    st.error("No valid role categories found in dataset.")
+    st.stop()
 
 role_category = st.selectbox(
     "Role Category",
-    sorted(
-        df["Role Category"]
-        .dropna()
-        .unique()
-    )
+    role_options
 )
+
+# Industry options
+industry_options = sorted(
+    df["Industry"]
+    .dropna()
+    .astype(str)
+    .str.strip()
+    .loc[lambda x: x != ""]
+    .unique().tolist()
+)
+
+if not industry_options:
+    st.error("No industry options found.")
+    st.stop()
 
 industry = st.selectbox(
     "Industry",
-    sorted(
-        df["Industry"]
-        .dropna()
-        .unique()
-    )
+    industry_options
 )
+
+# Location options
+location_options = sorted(
+    df["Location"]
+    .dropna()
+    .astype(str)
+    .str.strip()
+    .loc[lambda x: x != ""]
+    .unique().tolist()
+)
+
+if not location_options:
+    st.error("No location options found.")
+    st.stop()
 
 location = st.selectbox(
     "Location",
-    sorted(
-        df["Location"]
-        .dropna()
-        .unique()
-    )
+    location_options
 )
 
 # -----------------------------------------
 # Prediction
 # -----------------------------------------
 
-if st.button(
-    "Predict Salary"
-):
+if st.button("Predict Salary"):
 
     try:
 
+        # Encode categorical values
         role_value = role_encoder.transform(
             [role_category]
         )[0]
@@ -121,26 +158,26 @@ if st.button(
             [location]
         )[0]
 
-        
-    input_data = pd.DataFrame(
-    [[
-        experience,
-        role_value,
-        industry_value,
-        location_value
-    ]],
-    columns=[
-        "Experience",
-        "Role Category",
-        "Industry",
-        "Location"
-    ]
-)
+        # Prepare model input
+        input_data = pd.DataFrame(
+            [[
+                experience,
+                role_value,
+                industry_value,
+                location_value
+            ]],
+            columns=[
+                "Experience",
+                "Role Category Encoded",
+                "Industry Encoded",
+                "Location Encoded"
+            ]
+        )
 
-        salary = model.predict(
-            input_data
-        )[0]
+        # Predict salary
+        salary = model.predict(input_data)[0]
 
+        # Display result
         st.success(
             f"Estimated Salary: ₹ {salary:,.0f}"
         )
