@@ -122,7 +122,7 @@ if st.button(
         )[0]
 
         
-input_data = pd.DataFrame(
+    input_data = pd.DataFrame(
     [[
         experience,
         role_value,
@@ -131,12 +131,11 @@ input_data = pd.DataFrame(
     ]],
     columns=[
         "Experience",
-        "Role Category Encoded",
-        "Industry Encoded",
-        "Location Encoded"
+        "Role Category",
+        "Industry",
+        "Location"
     ]
 )
-
 
         salary = model.predict(
             input_data
